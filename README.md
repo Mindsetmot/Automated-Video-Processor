@@ -34,7 +34,7 @@ Update daftar package dan upgrade semua yang terinstall agar versi terbaru.
 
 * **Install Dependency Utama**
 ```bash
-pkg install git ffmpeg jq fontconfig python -y
+pkg install git ffmpeg jq pkg fontconfig-utils python -y
 ```
 Install semua kebutuhan utama seperti git, ffmpeg, jq, fontconfig, dan python.
 
