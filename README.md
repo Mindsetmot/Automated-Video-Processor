@@ -46,7 +46,7 @@ Install tools tambahan untuk mengelola dan mengecek font.
 
 * **Download Script V-Encode**
 ```bash
-curl -L -o "$PREFIX/bin/V-Encode" "https://github.com/Mindsetmot/Automated-Video-Processor/raw/main/V-Encode"
+curl -fsSL "https://github.com/Mindsetmot/Automated-Video-Processor/raw/main/V-Encode" | tr -d '\r' > "$PREFIX/bin/V-Encode"
 ```
 Download script V-Encode dan simpan ke folder bin agar bisa dijalankan langsung.
 
