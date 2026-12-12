@@ -11,6 +11,13 @@ NC='\033[0m'
 FONT_DIR="$PREFIX/share/fonts/TTF"
 CONFIG_FILE="$HOME/.vencode_config.conf"
 CURRENT_BROWSE_DIR="/sdcard"
+
+# Bahasa antarmuka: id / en
+UI_LANG="id"
+grep -q '^UI_LANG="en"' "$CONFIG_FILE" 2>/dev/null && UI_LANG="en"
+t() {
+    if [ "$UI_LANG" == "en" ]; then echo "$2"; else echo "$1"; fi
+}
 mkdir -p "$FONT_DIR"
 
 if ! command -v jq &> /dev/null; then
@@ -22,25 +29,25 @@ if ! command -v fc-scan &> /dev/null; then
 fi
 
 if ! command -v termux-wake-lock &> /dev/null; then
-    echo -e "${YELLOW}[!] Paket 'termux-api' belum terinstall.${NC}"
-    echo -e "${CYAN}[*] Disarankan install agar proses encoding tidak terhenti saat layar mati.${NC}"
-    echo -ne "${YELLOW}[?] Install sekarang? (y/n): ${NC}"
+    echo -e "${YELLOW}[!] $(t "Paket 'termux-api' belum terinstall." "Package 'termux-api' is not installed.")${NC}"
+    echo -e "${CYAN}[*] $(t "Disarankan install agar proses encoding tidak terhenti saat layar mati." "Recommended so encoding keeps running with the screen off.")${NC}"
+    echo -ne "${YELLOW}[?] $(t "Install sekarang? (y/n): " "Install now? (y/n): ")${NC}"
     read -t 5 OPT_API
     
     if [[ "$OPT_API" == "y" || "$OPT_API" == "Y" ]]; then
-        echo -e "${CYAN}[*] Menginstal termux-api...${NC}"
+        echo -e "${CYAN}[*] $(t "Menginstal termux-api..." "Installing termux-api...")${NC}"
         pkg install termux-api -y
-        echo -e "${GREEN}[✓] Berhasil. Pastikan aplikasi 'Termux:API' juga sudah terpasang.${NC}"
+        echo -e "${GREEN}[✓] $(t "Berhasil. Pastikan aplikasi 'Termux:API' juga sudah terpasang." "Done. Make sure the 'Termux:API' app is installed too.")${NC}"
         sleep 2
     fi
 fi
 
-LOCAL_VERSION="1.3.2"
+LOCAL_VERSION="1.3.3"
 JSON_URL="https://raw.githubusercontent.com/Mindsetmot/Automated-Video-Processor/main/version.json"
 BIN_URL="https://raw.githubusercontent.com/Mindsetmot/Automated-Video-Processor/main/V-Encode"
 FFMPEG_VERSION=$(ffmpeg -version 2>/dev/null | head -n1 | cut -d " " -f3 || echo "Not Found")
 
-echo -e "${CYAN}[*] Memeriksa pembaruan...${NC}"
+echo -e "${CYAN}[*] $(t "Memeriksa pembaruan..." "Checking for updates...")${NC}"
 REMOTE_DATA=$(curl -s -L --connect-timeout 5 "$JSON_URL")
 
 if [ -n "$REMOTE_DATA" ]; then
@@ -52,32 +59,32 @@ if [ -n "$REMOTE_DATA" ]; then
 
         if [[ "$REMOTE_VERSION" != "$LOCAL_VERSION" && "$REMOTE_VERSION" == "$HIGHEST" ]]; then
             echo -e "${YELLOW}╭────────────────────────────────────────────────╮${NC}"
-            printf "${YELLOW}│${NC} [!] Versi baru tersedia: %-21s ${YELLOW}│${NC}\n" "$DISPLAY_VERSION"
+            printf "${YELLOW}│${NC} [!] %-25s%-21s ${YELLOW}│${NC}\n" "$(t "Versi baru tersedia: " "New version available: ")" "$DISPLAY_VERSION"
             echo -e "${YELLOW}╰────────────────────────────────────────────────╯${NC}"
-            echo -ne "${CYAN}[?] Update sekarang? (y/n): ${NC}"
+            echo -ne "${CYAN}[?] $(t "Update sekarang? (y/n): " "Update now? (y/n): ")${NC}"
             read OPT_UPDATE
 
             if [[ "$OPT_UPDATE" == "y" || "$OPT_UPDATE" == "Y" ]]; then
-                echo -e "${CYAN}[*] Mengunduh pembaruan...${NC}"
+                echo -e "${CYAN}[*] $(t "Mengunduh pembaruan..." "Downloading update...")${NC}"
                 if curl -L -f -o "$PREFIX/bin/V-Encode.tmp" "$BIN_URL"; then
                     mv "$PREFIX/bin/V-Encode.tmp" "$PREFIX/bin/V-Encode"
                     chmod +x "$PREFIX/bin/V-Encode"
-                    echo -e "${GREEN}[✓] Update berhasil!${NC}"
-                    echo -e "${CYAN}[*] Silakan jalankan ulang script.${NC}"
+                    echo -e "${GREEN}[✓] $(t "Update berhasil!" "Update successful!")${NC}"
+                    echo -e "${CYAN}[*] $(t "Silakan jalankan ulang script." "Please run the script again.")${NC}"
                     exit 0
                 else
-                    echo -e "${RED}[×] Gagal mengunduh file.${NC}"
+                    echo -e "${RED}[×] $(t "Gagal mengunduh file." "Failed to download the file.")${NC}"
                     rm -f "$PREFIX/bin/V-Encode.tmp"
                     sleep 2 
                 fi
             fi
         else
-            echo -e "${GREEN}[✓] Versi saat ini ($LOCAL_VERSION) sudah terbaru.${NC}"
+            echo -e "${GREEN}[✓] $(t "Versi saat ini ($LOCAL_VERSION) sudah terbaru." "Current version ($LOCAL_VERSION) is up to date.")${NC}"
             sleep 2
         fi
     fi
 else
-    echo -e "${RED}[!] Gagal mengambil data update dari server.${NC}"
+    echo -e "${RED}[!] $(t "Gagal mengambil data update dari server." "Failed to fetch update data from the server.")${NC}"
     sleep 2
 fi
 
@@ -104,10 +111,24 @@ CREDITS_START="0"
 CREDITS_END="10"
 EOF
     fi
+    WM_MODE=""
+    WM_DURATION="full"
+    IMG_WM_ENABLED=""
+    IMG_WM_PATH=""
+    IMG_WM_WIDTH="150"
+    IMG_WM_OPACITY="0.75"
+    IMG_WM_X="0"
+    IMG_WM_Y="0"
     source "$CONFIG_FILE"
+    if [ -z "$WM_MODE" ]; then
+        if [ "$IMG_WM_ENABLED" == "true" ]; then WM_MODE="image"
+        elif [ "$SHOW_CREDITS" == "false" ]; then WM_MODE="off"
+        else WM_MODE="text"; fi
+    fi
 }
 
 save_config() {
+    [ "$WM_MODE" == "text" ] && SHOW_CREDITS="true" || SHOW_CREDITS="false"
     cat <<EOF > "$CONFIG_FILE"
 FONT_NAME="$FONT_NAME"
 FONT_SIZE="$FONT_SIZE"
@@ -121,6 +142,14 @@ CREDITS_X="$CREDITS_X"
 CREDITS_Y="$CREDITS_Y"
 CREDITS_START="$CREDITS_START"
 CREDITS_END="$CREDITS_END"
+WM_MODE="$WM_MODE"
+WM_DURATION="$WM_DURATION"
+IMG_WM_PATH="$IMG_WM_PATH"
+IMG_WM_WIDTH="$IMG_WM_WIDTH"
+IMG_WM_OPACITY="$IMG_WM_OPACITY"
+IMG_WM_X="$IMG_WM_X"
+IMG_WM_Y="$IMG_WM_Y"
+UI_LANG="$UI_LANG"
 EOF
 }
 
@@ -151,24 +180,39 @@ file_browser() {
     while true; do
         show_header
         echo -e "${BLUE}╭────────────────────────────────────────────────╮${NC}"
-        [ "$mode" == "video" ] && printf "${BLUE}│${GREEN} %-46s ${BLUE}│${NC}\n" "                PILIH FILE VIDEO" || printf "${BLUE}│${CYAN} %-46s ${BLUE}│${NC}\n" "              PILIH FILE SUBTITLE"
+        if [ "$mode" == "image" ]; then
+            printf "${BLUE}│${GREEN} %-46s ${BLUE}│${NC}\n" "$(t "              PILIH WATERMARK PNG" "              SELECT PNG WATERMARK")"
+        else
+        [ "$mode" == "video" ] && printf "${BLUE}│${GREEN} %-46s ${BLUE}│${NC}\n" "$(t "                PILIH FILE VIDEO" "                SELECT VIDEO FILE")" || printf "${BLUE}│${CYAN} %-46s ${BLUE}│${NC}\n" "$(t "              PILIH FILE SUBTITLE" "              SELECT SUBTITLE FILE")"
+        fi
         local d_dir="$CURRENT_BROWSE_DIR"
         [ ${#d_dir} -gt 38 ] && d_dir="...${d_dir: -35}"
         printf "${BLUE}│${YELLOW} Loc: %-41s ${BLUE}│${NC}\n" "$d_dir"
         echo -e "${BLUE}├────────────────────────────────────────────────┤${NC}"
         local items=( ".." )
-        for d in "$CURRENT_BROWSE_DIR"/*/; do [ -d "$d" ] && items+=( "$d" ); done
-        if [ "$mode" == "video" ]; then
-            for f in "$CURRENT_BROWSE_DIR"/*.{mp4,mkv,avi,mov}; do [ -f "$f" ] && items+=( "$f" ); done
-        else
-            for f in "$CURRENT_BROWSE_DIR"/*.{vtt,srt,ass}; do [ -f "$f" ] && items+=( "$f" ); done
+        local dirs=() files=() exts=() d f ext
+        for d in "$CURRENT_BROWSE_DIR"/*/; do [ -d "$d" ] && dirs+=( "$d" ); done
+        case "$mode" in
+            video) exts=( mp4 mkv avi mov ) ;;
+            image) exts=( png PNG ) ;;
+            *)     exts=( vtt srt ass ) ;;
+        esac
+        for ext in "${exts[@]}"; do
+            for f in "$CURRENT_BROWSE_DIR"/*."$ext"; do [ -f "$f" ] && files+=( "$f" ); done
+        done
+        # Urutan natural (1, 2, 3 ... 11), folder dulu baru file
+        if [ ${#dirs[@]} -gt 0 ]; then
+            while IFS= read -r -d '' d; do items+=( "$d" ); done < <(printf '%s\0' "${dirs[@]}" | sort -z -f -V)
+        fi
+        if [ ${#files[@]} -gt 0 ]; then
+            while IFS= read -r -d '' f; do items+=( "$f" ); done < <(printf '%s\0' "${files[@]}" | sort -z -f -V)
         fi
         for i in "${!items[@]}"; do
             local num=$(printf "%02d" "$i")
             local itm_name=$(basename "${items[$i]}")
             [ ${#itm_name} -gt 32 ] && itm_name="${itm_name:0:29}..."
             if [ "${items[$i]}" == ".." ]; then
-                printf "${BLUE}│${CYAN} [%s]${YELLOW} %-41s ${BLUE}│${NC}\n" "$num" " [ KEMBALI KE ATAS ]"
+                printf "${BLUE}│${CYAN} [%s]${YELLOW} %-41s ${BLUE}│${NC}\n" "$num" "$(t " [ KEMBALI KE ATAS ]" " [ UP ONE FOLDER ]")"
             elif [ -d "${items[$i]}" ]; then
                 printf "${BLUE}│${CYAN} [%s]${BLUE} [DIR] %-35s ${BLUE}│${NC}\n" "$num" "$itm_name"
             else
@@ -176,17 +220,17 @@ file_browser() {
             fi
         done
         echo -e "${BLUE}╰────────────────────────────────────────────────╯${NC}"
-        echo -ne " Pilih ('q' batal): "; read choice
+        echo -ne " $(t "Pilih ('q' batal): " "Select ('q' cancel): ")"; read choice
         [[ "$choice" == "q" ]] && return 1
         
         # Penanganan Input Non-Angka
         if [[ ! "$choice" =~ ^[0-9]+$ ]]; then
-            echo -e " ${RED}[!] Masukkan angka!${NC}"; sleep 1; continue
+            echo -e " ${RED}[!] $(t "Masukkan angka!" "Enter a number!")${NC}"; sleep 1; continue
         fi
         
         local idx=$((10#$choice))
         if [ -z "${items[$idx]}" ]; then
-            echo -e " ${RED}[!] Pilihan tidak ada!${NC}"; sleep 1; continue
+            echo -e " ${RED}[!] $(t "Pilihan tidak ada!" "No such option!")${NC}"; sleep 1; continue
         fi
 
         local selected="${items[$idx]}"
@@ -201,48 +245,6 @@ file_browser() {
     done
 }
 
-change_subtitle() {
-    if ! file_browser "subtitle"; then return; fi
-    local input_sub="$SELECTED_FILE"
-    
-    show_header
-    echo -e "${BLUE}╭────────────── PILIH FORMAT TUJUAN ─────────────╮${NC}"
-    printf "${BLUE}│${NC} File Asal: %-35s ${BLUE}│${NC}\n" "$(basename "$input_sub" | cut -c1-31)..."
-    echo -e "${BLUE}├────────────────────────────────────────────────┤${NC}"
-    printf "${BLUE}│${NC}  ${CYAN}[01]${NC} %-40s ${BLUE}│${NC}\n" "Convert ke SubRip (.srt)"
-    printf "${BLUE}│${NC}  ${CYAN}[02]${NC} %-40s ${BLUE}│${NC}\n" "Convert ke Advanced Substation (.ass)"
-    printf "${BLUE}│${NC}  ${CYAN}[03]${NC} %-40s ${BLUE}│${NC}\n" "Convert ke WebVTT (.vtt)"
-    printf "${BLUE}│${NC}  ${CYAN}[00]${NC} %-40s ${BLUE}│${NC}\n" "Batal"
-    echo -e "${BLUE}╰────────────────────────────────────────────────╯${NC}"
-    echo -ne " Pilih: "; read target_choice
-    
-    [[ "$target_choice" == "0" || "$target_choice" == "00" || -z "$target_choice" ]] && return
-    
-    local ext_target=""
-    case $((10#$target_choice)) in
-        1) ext_target="srt" ;;
-        2) ext_target="ass" ;;
-        3) ext_target="vtt" ;;
-        *) echo -e " ${RED}[!] Pilihan tidak valid!${NC}"; sleep 1; return ;;
-    esac
-    
-    local output_sub="${input_sub%.*}.${ext_target}"
-    
-    # Cek jika file target sudah ada
-    if [ -f "$output_sub" ]; then
-        echo -ne " ${YELLOW}[!] File sudah ada, timpa? (y/n): ${NC}"; read overwrite
-        [[ "$overwrite" != "y" ]] && return
-    fi
-
-    echo -e "${GREEN}[*] Mengonversi Subtitle...${NC}"
-    if ffmpeg -y -i "$input_sub" "$output_sub" &>/dev/null; then
-        echo -e "${GREEN}[✓] Berhasil: $(basename "$output_sub")${NC}"
-    else
-        echo -e "${RED}[×] Gagal mengonversi subtitle!${NC}"
-    fi
-    sleep 2
-}
-
 get_duration() {
     ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1:nokey=1 "$1"
 }
@@ -254,17 +256,18 @@ start_processing() {
     local sub_file="$SELECTED_FILE"
 
     show_header
-    echo -e "${BLUE}╭─────────────── KONFIRMASI PROSES ──────────────╮${NC}"
+    echo -e "${BLUE}$(t "╭─────────────── KONFIRMASI PROSES ──────────────╮" "╭──────────────── CONFIRM PROCESS ───────────────╮")${NC}"
     local vn=$(basename "$video_file"); [ ${#vn} -gt 34 ] && vn="${vn:0:31}..."
     local sn=$(basename "$sub_file"); [ ${#sn} -gt 34 ] && sn="${sn:0:31}..."
     printf "${BLUE}│${NC} Video : %-38s ${BLUE}│${NC}\n" "$vn"
     printf "${BLUE}│${NC} Sub   : %-38s ${BLUE}│${NC}\n" "$sn"
+    printf "${BLUE}│${NC} WM    : %-38s ${BLUE}│${NC}\n" "$(wm_mode_label) $(t "(khusus Hardsub)" "(Hardsub only)")"
     echo -e "${BLUE}├────────────────────────────────────────────────┤${NC}"
-    printf "${BLUE}│${NC} ${CYAN}[01]${NC} %-41s ${BLUE}│${NC}\n" "Hardsub (MP4 - Kompatibel)"
-    printf "${BLUE}│${NC} ${CYAN}[02]${NC} %-41s ${BLUE}│${NC}\n" "Softsub (MKV - Cepat)"
-    printf "${BLUE}│${NC} ${CYAN}[00]${NC} %-41s ${BLUE}│${NC}\n" "Batal"
+    printf "${BLUE}│${NC} ${CYAN}[01]${NC} %-41s ${BLUE}│${NC}\n" "$(t "Hardsub (MP4 - Kompatibel)" "Hardsub (MP4 - Compatible)")"
+    printf "${BLUE}│${NC} ${CYAN}[02]${NC} %-41s ${BLUE}│${NC}\n" "$(t "Softsub (MKV - Cepat)" "Softsub (MKV - Fast)")"
+    printf "${BLUE}│${NC} ${CYAN}[00]${NC} %-41s ${BLUE}│${NC}\n" "$(t "Batal" "Cancel")"
     echo -e "${BLUE}╰────────────────────────────────────────────────╯${NC}"
-    echo -ne " Pilihan: "; read mode_choice
+    echo -ne " $(t "Pilihan: " "Option: ")"; read mode_choice
     
     [[ "$mode_choice" == "0" || "$mode_choice" == "00" || -z "$mode_choice" ]] && return
 
@@ -280,11 +283,37 @@ start_processing() {
 
         local sub_path_esc=$(echo "$sub_file" | sed "s/'/\\\\\\'/g" | sed 's/:/\\:/g')
         FILTER="subtitles='${sub_path_esc}':force_style='FontName=$FONT_NAME,FontSize=$FONT_SIZE,MarginV=$MARGIN_V,OutlineWidth=$STROKE_WIDTH,Shadow=0,BackColour=&H00000000&'"
-        [ "$SHOW_CREDITS" == "true" ] && FILTER="$FILTER,drawtext=text='$CREDITS':font='${CREDITS_FONT}':fontcolor=white@0.75:fontsize=$CREDITS_SIZE:x=$CREDITS_X:y=$CREDITS_Y:enable='between(t,$CREDITS_START,$CREDITS_END)'"
+        [ "$WM_MODE" == "text" ] && FILTER="$FILTER,drawtext=text='$CREDITS':font='${CREDITS_FONT}':fontcolor=white@0.75:fontsize=$CREDITS_SIZE:x=$CREDITS_X:y=$CREDITS_Y$(wm_enable)"
 
-        ffmpeg -y -loglevel quiet -stats -i "$video_file" -vf "$FILTER" \
+        local ff_args=( -i "$video_file" )
+        if [ "$WM_MODE" == "image" ] && [ -f "$IMG_WM_PATH" ]; then
+            ff_args+=( -i "$IMG_WM_PATH" -filter_complex "[0:v]${FILTER}[base];[1:v]scale=${IMG_WM_WIDTH}:-1,format=rgba,colorchannelmixer=aa=${IMG_WM_OPACITY}[wm];[base][wm]overlay=${IMG_WM_X}:${IMG_WM_Y}[v]" -map "[v]" -map "0:a:0?" )
+        else
+            [ "$WM_MODE" == "image" ] && echo -e "${YELLOW}[!] $(t "File watermark PNG tidak ditemukan, lanjut tanpa gambar." "PNG watermark file not found, continuing without image.")${NC}" && sleep 3
+            ff_args+=( -vf "$FILTER" )
+        fi
+
+        ffmpeg -y -loglevel quiet -stats "${ff_args[@]}" \
         -c:v libx264 -preset superfast -pix_fmt yuv420p -c:a copy "${output}.mp4" 2>&1 | \
-        python3 -u -c "
+        show_progress "$total_duration"
+    elif [ "$((10#$mode_choice))" == "2" ]; then
+        local total_duration=$(get_duration "$video_file")
+        show_header
+        echo -e ""
+
+        # Menjalankan FFmpeg Softsub dengan output log diarahkan ke Python
+        ffmpeg -y -loglevel quiet -stats -i "$video_file" -i "$sub_file" \
+        -c copy "${output}.mkv" 2>&1 | \
+        show_progress "$total_duration"
+    fi
+    
+    run_api termux-wake-unlock
+    echo -e "\n${GREEN}[✓] $(t "Selesai!" "Done!")${NC}"; sleep 2
+}
+
+show_progress() {
+    local total_duration="$1"
+    python3 -u -c "
 import sys, re
 
 def run():
@@ -331,83 +360,89 @@ def run():
                 prog_content = (GREEN + 'PROGRESS : ' + WHITE + raw_prog).ljust(60)
 
                 sys.stdout.write(MOVE_UP * 4 + CLEAR_LINE)
-                sys.stdout.write('' + BLUE + '╭─────────────── PROGRES ENCODING ───────────────╮' + NC + '\n')
+                sys.stdout.write('' + BLUE + '$(t "╭─────────────── PROGRES ENCODING ───────────────╮" "╭─────────────── ENCODING PROGRESS ──────────────╮")' + NC + '\n')
                 sys.stdout.write('' + BLUE + '│ ' + NC + info_content + BLUE + ' │' + NC + '\n')
                 sys.stdout.write('' + BLUE + '│ ' + NC + prog_content + BLUE + ' │' + NC + '\n')
                 sys.stdout.write('' + BLUE + '╰────────────────────────────────────────────────╯' + NC + '\n')
                 sys.stdout.flush()
     except KeyboardInterrupt:
-        sys.stdout.write('  \033[1;31m[!] Proses dibatalkan.\033[0m\n')
+        sys.stdout.write('  \033[1;31m[!] $(t "Proses dibatalkan." "Process cancelled.")\033[0m\n')
         sys.exit(0)
 
 run()
 "
-    elif [ "$((10#$mode_choice))" == "2" ]; then
-        local total_duration=$(get_duration "$video_file")
+}
+
+start_watermark() {
+    if ! file_browser "video"; then return; fi
+    local video_file="$SELECTED_FILE" choice
+
+    while true; do
         show_header
-        echo -e ""
+        local vn=$(basename "$video_file"); [ ${#vn} -gt 34 ] && vn="${vn:0:31}..."
+        echo -e "${BLUE}╭────────────── HARDCODE WATERMARK ──────────────╮${NC}"
+        printf "${BLUE}│${NC} Video : %-38s ${BLUE}│${NC}\n" "$vn"
+        printf "${BLUE}│${NC} WM    : %-38s ${BLUE}│${NC}\n" "$(wm_mode_label)"
+        echo -e "${BLUE}├────────────────────────────────────────────────┤${NC}"
+        printf "${BLUE}│${NC} ${CYAN}[01]${NC} %-41s ${BLUE}│${NC}\n" "$(t "Mulai Proses" "Start Process")"
+        printf "${BLUE}│${NC} ${CYAN}[02]${NC} %-41s ${BLUE}│${NC}\n" "$(t "Atur Watermark" "Configure Watermark")"
+        printf "${BLUE}│${NC} ${CYAN}[00]${NC} %-41s ${BLUE}│${NC}\n" "$(t "Batal" "Cancel")"
+        echo -e "${BLUE}╰────────────────────────────────────────────────╯${NC}"
+        echo -ne " $(t "Pilihan: " "Option: ")"; read choice
+        case "$choice" in
+            1|01) break ;;
+            2|02) menu_credits; save_config ;;
+            0|00|"") return ;;
+        esac
+    done
 
-        # Menjalankan FFmpeg Softsub dengan output log diarahkan ke Python
-        ffmpeg -y -loglevel quiet -stats -i "$video_file" -i "$sub_file" \
-        -c copy "${output}.mkv" 2>&1 | \
-        python3 -u -c "
-import sys, re
+    local ext="${video_file##*.}" out_ext="mp4"
+    [[ "${ext,,}" == "mkv" ]] && out_ext="mkv"
+    local output="${video_file%.*}_WM.${out_ext}"
 
-def run():
-    MOVE_UP = '\033[F'
-    CLEAR_LINE = '\033[K'
-    BLUE = '\033[1;34m'
-    CYAN = '\033[1;36m'
-    GREEN = '\033[1;32m'
-    GRAY = '\033[1;30m'
-    WHITE='\033[1;37m'
-    NC = '\033[0m'
-    
-    print('\n\n')
+    local ff_args=( -i "$video_file" )
+    case "$WM_MODE" in
+        text)
+            ff_args+=( -filter_complex "[0:v]drawtext=text='$CREDITS':font='${CREDITS_FONT}':fontcolor=white@0.75:fontsize=$CREDITS_SIZE:x=$CREDITS_X:y=$CREDITS_Y$(wm_enable)[v]" ) ;;
+        image)
+            if [ ! -f "$IMG_WM_PATH" ]; then
+                echo -e " ${RED}[!] $(t "File watermark PNG tidak ditemukan!" "PNG watermark file not found!")${NC}"; sleep 3; return
+            fi
+            ff_args+=( -i "$IMG_WM_PATH" -filter_complex "[1:v]scale=${IMG_WM_WIDTH}:-1,format=rgba,colorchannelmixer=aa=${IMG_WM_OPACITY}[wm];[0:v][wm]overlay=${IMG_WM_X}:${IMG_WM_Y}[v]" ) ;;
+        *)
+            echo -e " ${RED}[!] $(t "Mode watermark MATI, pilih Teks atau Gambar dulu." "Watermark is OFF, choose Text or Image first.")${NC}"; sleep 3; return ;;
+    esac
 
-    try:
-        total = float($total_duration)
-        while True:
-            line = sys.stdin.read(128)
-            if not line: break
-            
-            search_time = re.findall(r'time=(\d\d:\d\d:\d\d\.\d\d)', line)
-            search_speed = re.findall(r'speed=\s*([\d.]+x)', line)
-            
-            if search_time:
-                time_str = search_time[-1]
-                speed_str = search_speed[-1] if search_speed else '0.00x'
-                h, m, s = map(float, time_str.split(':'))
-                curr = h * 3600 + m * 60 + s
-                p = min(int((curr / total) * 100), 100)
-                
-                bar_len = 27
-                filled = int(p * bar_len / 100)
-                bar = '❚' * filled + '─' * (bar_len - filled)
-                
-                label_time = 'Time: '
-                raw_info = label_time + time_str + ' | Speed ' + speed_str
-                raw_prog = bar + ' ' + str(p) + '%'
-                
-                info_content = (CYAN + 'INFO     : ' + WHITE + raw_info).ljust(60)
-                prog_content = (GREEN + 'PROGRESS : ' + WHITE + raw_prog).ljust(60)
-
-                sys.stdout.write(MOVE_UP * 4 + CLEAR_LINE)
-                sys.stdout.write('' + BLUE + '╭─────────────── PROGRES ENCODING ───────────────╮' + NC + '\n')
-                sys.stdout.write('' + BLUE + '│ ' + NC + info_content + BLUE + ' │' + NC + '\n')
-                sys.stdout.write('' + BLUE + '│ ' + NC + prog_content + BLUE + ' │' + NC + '\n')
-                sys.stdout.write('' + BLUE + '╰────────────────────────────────────────────────╯' + NC + '\n')
-                sys.stdout.flush()
-    except KeyboardInterrupt:
-        sys.stdout.write('  \033[1;31m[!] Proses dibatalkan.\033[0m\n')
-        sys.exit(0)
-
-run()
-"
+    if [ -f "$output" ]; then
+        local overwrite
+        echo -ne " ${YELLOW}[!] $(t "File output sudah ada, timpa? (y/n): " "Output file exists, overwrite? (y/n): ")${NC}"; read overwrite
+        [[ "$overwrite" != "y" ]] && return
     fi
-    
+
+    # Video di-encode ulang, semua audio & subtitle disalin apa adanya.
+    # MKV juga membawa lampiran (font subtitle).
+    ff_args+=( -map "[v]" -map "0:a?" -map "0:s?" )
+    [ "$out_ext" == "mkv" ] && ff_args+=( -map "0:t?" )
+
+    run_api termux-wake-lock
+    local total_duration=$(get_duration "$video_file")
+    local log="$HOME/.vencode_ffmpeg.log"
+    show_header
+    echo -e ""
+
+    ffmpeg -y -loglevel error -stats "${ff_args[@]}" \
+        -c copy -c:v libx264 -preset superfast -pix_fmt yuv420p "$output" 2>&1 | \
+        tee "$log" | show_progress "$total_duration"
+    local status=${PIPESTATUS[0]}
+
     run_api termux-wake-unlock
-    echo -e "\n${GREEN}[✓] Selesai!${NC}"; sleep 2
+    if [ "$status" -eq 0 ]; then
+        echo -e "\n${GREEN}[✓] $(t "Selesai" "Done"): $(basename "$output")${NC}"; sleep 2
+    else
+        echo -e "\n${RED}[×] $(t "FFmpeg gagal (kode $status):" "FFmpeg failed (code $status):")${NC}"
+        tr '\r' '\n' < "$log" | grep -v '^frame=' | tail -n 5
+        echo -ne "\n $(t "Tekan Enter..." "Press Enter...")"; read
+    fi
 }
 
 # --- SETTINGS & FONTS ---
@@ -416,20 +451,20 @@ import_font() {
     while true; do
         show_header
         echo -e "${BLUE}╭────────────────────────────────────────────────╮${NC}"
-        printf "${BLUE}│${YELLOW} %-46s ${BLUE}│${NC}\n" "          PILIH FONT DARI DOWNLOAD"
+        printf "${BLUE}│${YELLOW} %-46s ${BLUE}│${NC}\n" "$(t "          PILIH FONT DARI DOWNLOAD" "         SELECT FONT FROM DOWNLOAD")"
         echo -e "${BLUE}├────────────────────────────────────────────────┤${NC}"
         fonts=( /sdcard/Download/*.ttf /sdcard/Download/*.otf )
         if [ ! -e "${fonts[0]}" ]; then 
-            printf "${BLUE}│${RED} %-46s ${BLUE}│${NC}\n" " [!] Tidak ada file font di Download."
+            printf "${BLUE}│${RED} %-46s ${BLUE}│${NC}\n" "$(t " [!] Tidak ada file font di Download." " [!] No font files in Download.")"
             echo -e "${BLUE}╰────────────────────────────────────────────────╯${NC}"; sleep 2; return
         fi
         for i in "${!fonts[@]}"; do
             local d_name=$(basename "${fonts[$i]}"); [ ${#d_name} -gt 38 ] && d_name="${d_name:0:35}..."
             printf "${BLUE}│${CYAN} [%02d]${NC} %-41s ${BLUE}│${NC}\n" "$((i+1))" "$d_name"
         done
-        printf "${BLUE}│${CYAN} [00]${NC} %-41s ${BLUE}│${NC}\n" "Kembali"
+        printf "${BLUE}│${CYAN} [00]${NC} %-41s ${BLUE}│${NC}\n" "$(t "Kembali" "Back")"
         echo -e "${BLUE}╰────────────────────────────────────────────────╯${NC}"
-        echo -ne "\n Pilih Nomor: "; read f_choice
+        echo -ne "\n $(t "Pilih Nomor: " "Select number: ")"; read f_choice
         [[ "$f_choice" == "0" || "$f_choice" == "00" || -z "$f_choice" ]] && return
         if [[ ! "$f_choice" =~ ^[0-9]+$ ]]; then continue; fi
         local idx=$((10#$f_choice - 1))
@@ -437,39 +472,99 @@ import_font() {
             cp "${fonts[$idx]}" "$FONT_DIR/"
             local family=$(get_font_family "${fonts[$idx]}")
             eval "$target_var_name=\"$family\""
-            echo -e " ${GREEN}[✓] Font $family dipilih!${NC}"; sleep 1; return
+            echo -e " ${GREEN}[✓] $(t "Font $family dipilih!" "Font $family selected!")${NC}"; sleep 1; return
         fi
     done
+}
+
+wm_mode_label() {
+    case "$WM_MODE" in
+        text) t "TEKS" "TEXT" ;;
+        image) t "GAMBAR PNG" "PNG IMAGE" ;;
+        *) t "MATI" "OFF" ;;
+    esac
+}
+
+wm_enable() {
+    [ "$WM_DURATION" == "custom" ] && echo ":enable='between(t,$CREDITS_START,$CREDITS_END)'"
+}
+
+wm_duration_label() {
+    if [ "$WM_DURATION" == "custom" ]; then echo "${CREDITS_START}s $(t "s/d" "to") ${CREDITS_END}s"
+    else echo "$(t "Sepanjang video" "Entire video")"; fi
+}
+
+wm_section() {
+    local color="$NC" status="$(t "nonaktif" "inactive")"
+    [ "$WM_MODE" == "$1" ] && color="$GREEN" && status="$(t "AKTIF" "ACTIVE")"
+    echo -e "${BLUE}├────────────────────────────────────────────────┤${NC}"
+    printf "${BLUE}│${color} %-46s ${BLUE}│${NC}\n" "$2 ($status)"
+}
+
+wm_row() {
+    printf "${BLUE}│${NC} ${CYAN}[%s]${NC} %-8s: %-31s ${BLUE}│${NC}\n" "$1" "$2" "${3:0:31}"
 }
 
 menu_credits() {
     while true; do
         show_header
-        # 1. Gabungkan durasi agar rapat
-        local dur_txt="${CREDITS_START}s s/d ${CREDITS_END}s"
-        # 2. Gabungkan posisi agar rapat
-        local pos_txt="X:$CREDITS_X Y:$CREDITS_Y"
+        local img_name="$(t "(belum dipilih)" "(not selected)")"
+        [ -n "$IMG_WM_PATH" ] && img_name=$(basename "$IMG_WM_PATH")
 
         echo -e "${BLUE}╭─────────────── WATERMARK SETTINGS ─────────────╮${NC}"
-        printf "${BLUE}│${NC} ${CYAN}[01]${NC} Status  : %-31s ${BLUE}│${NC}\n" "$SHOW_CREDITS"
-        printf "${BLUE}│${NC} ${CYAN}[02]${NC} Teks    : %-31s ${BLUE}│${NC}\n" "$CREDITS"
-        printf "${BLUE}│${NC} ${CYAN}[03]${NC} Size    : %-31s ${BLUE}│${NC}\n" "$CREDITS_SIZE"
-        printf "${BLUE}│${NC} ${CYAN}[04]${NC} Posisi  : %-31s ${BLUE}│${NC}\n" "$pos_txt"
-        printf "${BLUE}│${NC} ${CYAN}[05]${NC} Durasi  : %-31s ${BLUE}│${NC}\n" "$dur_txt"
-        printf "${BLUE}│${NC} ${CYAN}[06]${NC} Font    : %-31s ${BLUE}│${NC}\n" "$(basename "$CREDITS_FONT")"
-        printf "${BLUE}│${NC} ${CYAN}[00]${NC} Kembali %-33s ${BLUE}│${NC}\n" ""
+        wm_row "01" "Mode" "$(wm_mode_label)"
+        wm_section "text" "$(t "WATERMARK TEKS" "TEXT WATERMARK")"
+        wm_row "02" "$(t "Teks" "Text")" "$CREDITS"
+        wm_row "03" "Size" "$CREDITS_SIZE"
+        wm_row "04" "$(t "Posisi" "Position")" "X:$CREDITS_X Y:$CREDITS_Y"
+        wm_row "05" "$(t "Durasi" "Duration")" "$(wm_duration_label)"
+        wm_row "06" "Font" "$(basename "$CREDITS_FONT")"
+        wm_section "image" "$(t "WATERMARK GAMBAR PNG" "PNG IMAGE WATERMARK")"
+        wm_row "07" "File" "$img_name"
+        wm_row "08" "$(t "Lebar" "Width")" "${IMG_WM_WIDTH}px"
+        wm_row "09" "Opacity" "$IMG_WM_OPACITY"
+        wm_row "10" "$(t "Posisi" "Position")" "X:$IMG_WM_X Y:$IMG_WM_Y"
+        echo -e "${BLUE}├────────────────────────────────────────────────┤${NC}"
+        printf "${BLUE}│${NC} ${CYAN}[00]${NC} %-41s ${BLUE}│${NC}\n" "$(t "Kembali" "Back")"
         echo -e "${BLUE}╰────────────────────────────────────────────────╯${NC}"
-        
-        echo -ne " Pilih: "; read c_choice
+
+        echo -ne " $(t "Pilih: " "Select: ")"; read c_choice
         [[ "$c_choice" == "0" || "$c_choice" == "00" || -z "$c_choice" ]] && break
         if [[ ! "$c_choice" =~ ^[0-9]+$ ]]; then continue; fi
+        local val val2
         case $((10#$c_choice)) in
-            1) [[ "$SHOW_CREDITS" == "true" ]] && SHOW_CREDITS="false" || SHOW_CREDITS="true" ;;
-            2) echo -ne " Teks: "; read CREDITS ;;
+            1) echo -ne " $(t "Mode (1=Teks, 2=Gambar PNG, 3=Mati): " "Mode (1=Text, 2=PNG Image, 3=Off): ")"; read val
+               case "$val" in
+                   1) WM_MODE="text" ;;
+                   2) if [ -f "$IMG_WM_PATH" ] || file_browser "image"; then
+                          [ -f "$IMG_WM_PATH" ] || IMG_WM_PATH="$SELECTED_FILE"
+                          WM_MODE="image"
+                      fi ;;
+                   3) WM_MODE="off" ;;
+               esac ;;
+            2) echo -ne " $(t "Teks: " "Text: ")"; read val
+               [ -n "$val" ] && CREDITS="$val" && WM_MODE="text" ;;
             3) echo -ne " Size: "; read CREDITS_SIZE ;;
             4) echo -ne " X: "; read CREDITS_X; echo -ne " Y: "; read CREDITS_Y ;;
-            5) echo -ne " Start: "; read CREDITS_START; echo -ne " End: "; read CREDITS_END ;;
+            5) echo -ne " $(t "Durasi (1=Sepanjang video, 2=Custom): " "Duration (1=Entire video, 2=Custom): ")"; read val
+               case "$val" in
+                   1) WM_DURATION="full" ;;
+                   2) echo -ne " $(t "Start (detik): " "Start (seconds): ")"; read val; echo -ne " $(t "End (detik): " "End (seconds): ")"; read val2
+                      if [[ "$val" =~ ^[0-9]+$ && "$val2" =~ ^[0-9]+$ ]] && ((10#$val2 > 10#$val)); then
+                          CREDITS_START="$val"; CREDITS_END="$val2"; WM_DURATION="custom"
+                      else echo -e " ${RED}[!] $(t "Harus angka, End > Start" "Must be numbers, End > Start")${NC}"; sleep 1; fi ;;
+               esac ;;
             6) import_font "CREDITS_FONT" ;;
+            7) if file_browser "image"; then IMG_WM_PATH="$SELECTED_FILE"; WM_MODE="image"; fi ;;
+            8) echo -ne " $(t "Lebar (px): " "Width (px): ")"; read val
+               if [[ "$val" =~ ^[1-9][0-9]*$ ]]; then IMG_WM_WIDTH="$val"
+               else echo -e " ${RED}[!] $(t "Harus angka bulat > 0" "Must be a whole number > 0")${NC}"; sleep 1; fi ;;
+            9) echo -ne " Opacity (0.0-1.0): "; read val
+               if [[ "$val" =~ ^(0(\.[0-9]+)?|1(\.0+)?)$ ]]; then IMG_WM_OPACITY="$val"
+               else echo -e " ${RED}[!] $(t "Isi antara 0.0 - 1.0" "Enter a value from 0.0 to 1.0")${NC}"; sleep 1; fi ;;
+            10) echo -ne " X: "; read val; echo -ne " Y: "; read val2
+                if [[ "$val" =~ ^[0-9]+$ && "$val2" =~ ^[0-9]+$ ]]; then IMG_WM_X="$val"; IMG_WM_Y="$val2"
+                else echo -e " ${RED}[!] $(t "X dan Y harus angka" "X and Y must be numbers")${NC}"; sleep 1; fi ;;
         esac
     done
 }
@@ -480,26 +575,27 @@ menu_settings() {
         echo -e "${BLUE}╭─────────────────── SETTINGS ───────────────────╮${NC}"
         printf "${BLUE}│${NC} ${CYAN}[01]${NC} Font Name      : %-24s ${BLUE}│${NC}\n" "$FONT_NAME"
         printf "${BLUE}│${NC} ${CYAN}[02]${NC} Subtitle Size  : %-24s ${BLUE}│${NC}\n" "$FONT_SIZE"
-        printf "${BLUE}│${NC} ${CYAN}[03]${NC} Margin Vertikal: %-24s ${BLUE}│${NC}\n" "$MARGIN_V"
+        printf "${BLUE}│${NC} ${CYAN}[03]${NC} %-15s: %-24s ${BLUE}│${NC}\n" "$(t "Margin Vertikal" "Vertical Margin")" "$MARGIN_V"
         printf "${BLUE}│${NC} ${CYAN}[04]${NC} Outline Width  : %-24s ${BLUE}│${NC}\n" "$STROKE_WIDTH"
-        printf "${BLUE}│${NC} ${CYAN}[05]${NC} Manage Credits : %-24s ${BLUE}│${NC}\n" "Konfigurasi ->"
-        printf "${BLUE}│${NC} ${CYAN}[06]${NC} Import Font    : %-24s ${BLUE}│${NC}\n" "Dari Download"
+        printf "${BLUE}│${NC} ${CYAN}[05]${NC} Watermark      : %-24s ${BLUE}│${NC}\n" "$(wm_mode_label) ->"
+        printf "${BLUE}│${NC} ${CYAN}[06]${NC} Import Font    : %-24s ${BLUE}│${NC}\n" "$(t "Dari Download" "From Download")"
         printf "${BLUE}│${NC} ${CYAN}[07]${NC} Reset Config   : %-24s ${BLUE}│${NC}\n" "Default"
+        printf "${BLUE}│${NC} ${CYAN}[08]${NC} %-15s: %-24s ${BLUE}│${NC}\n" "Bahasa/Language" "$(t "Indonesia" "English")"
         printf "${BLUE}│${NC} ${CYAN}[00]${NC} Save & Exit     %-25s ${BLUE}│${NC}\n" ""
         echo -e "${BLUE}╰────────────────────────────────────────────────╯${NC}"
-        echo -ne " Pilih: "; read s_choice
+        echo -ne " $(t "Pilih: " "Select: ")"; read s_choice
         [[ "$s_choice" == "0" || "$s_choice" == "00" || -z "$s_choice" ]] && { save_config; break; }
         if [[ ! "$s_choice" =~ ^[0-9]+$ ]]; then continue; fi
         case $((10#$s_choice)) in
             1) available_fonts=( "$FONT_DIR"/* )
                if [ -e "${available_fonts[0]}" ]; then
                    show_header
-                   echo -e "${BLUE}╭──────────────── PILIH FONT SISTEM ─────────────╮${NC}"
+                   echo -e "${BLUE}$(t "╭─────────────── PILIH FONT SISTEM ──────────────╮" "╭────────────── SELECT SYSTEM FONT ──────────────╮")${NC}"
                    for i in "${!available_fonts[@]}"; do
                        printf "${BLUE}│${CYAN} [%02d]${NC} %-41s ${BLUE}│${NC}\n" "$((i+1))" "$(basename "${available_fonts[$i]}")"
                    done
                    echo -e "${BLUE}╰────────────────────────────────────────────────╯${NC}"
-                   echo -ne " Pilih: "; read p_choice
+                   echo -ne " $(t "Pilih: " "Select: ")"; read p_choice
                    if [[ "$p_choice" =~ ^[0-9]+$ ]]; then
                        idx=$((10#$p_choice - 1))
                        [ -f "${available_fonts[$idx]}" ] && FONT_NAME=$(get_font_family "${available_fonts[$idx]}")
@@ -511,6 +607,8 @@ menu_settings() {
             5) menu_credits ;;
             6) import_font "FONT_NAME" ;;
             7) rm -f "$CONFIG_FILE"; init_config ;;
+            8) [ "$UI_LANG" == "en" ] && UI_LANG="id" || UI_LANG="en"
+               save_config ;;
         esac
     done
 }
@@ -520,28 +618,28 @@ init_config
 while true; do
     show_header
     echo -e "${BLUE}╭─────────────────── MAIN MENU ──────────────────╮${NC}"
-    printf "${BLUE}│${NC} ${CYAN}[01]${NC} %-41s ${BLUE}│${NC}\n" "Start Processing"
-    printf "${BLUE}│${NC} ${CYAN}[02]${NC} %-41s ${BLUE}│${NC}\n" "Tool Settings"
-    printf "${BLUE}│${NC} ${CYAN}[03]${NC} %-41s ${BLUE}│${NC}\n" "Change Subtitle"
-    printf "${BLUE}│${NC} ${CYAN}[04]${NC} %-41s ${BLUE}│${NC}\n" "Open GitHub"
-    printf "${BLUE}│${NC} ${CYAN}[05]${NC} %-41s ${BLUE}│${NC}\n" "Open Editor"
+    printf "${BLUE}│${NC} ${CYAN}[01]${NC} %-41s ${BLUE}│${NC}\n" "Start Processing (Muxing Video)"
+    printf "${BLUE}│${NC} ${CYAN}[02]${NC} %-41s ${BLUE}│${NC}\n" "Hardcode Watermark (No Subtitle)"
+    printf "${BLUE}│${NC} ${CYAN}[03]${NC} %-41s ${BLUE}│${NC}\n" "Tool Setting"
+    printf "${BLUE}│${NC} ${CYAN}[04]${NC} %-41s ${BLUE}│${NC}\n" "Download Editor"
+    printf "${BLUE}│${NC} ${CYAN}[05]${NC} %-41s ${BLUE}│${NC}\n" "Github"
     printf "${BLUE}│${NC} ${CYAN}[00]${NC} %-41s ${BLUE}│${NC}\n" "Exit"
     echo -e "${BLUE}╰────────────────────────────────────────────────╯${NC}"
-    echo -ne " Pilih Menu: "; read main_choice
+    echo -ne " $(t "Pilih Menu: " "Select Menu: ")"; read main_choice
     
     # Validasi Input Menu Utama
     if [[ ! "$main_choice" =~ ^[0-9]+$ ]]; then
-        [ ! -z "$main_choice" ] && echo -e " ${RED}[!] Masukkan angka!${NC}" && sleep 1
+        [ ! -z "$main_choice" ] && echo -e " ${RED}[!] $(t "Masukkan angka!" "Enter a number!")${NC}" && sleep 1
         continue
     fi
 
     case $((10#$main_choice)) in
         1) start_processing ;;
-        2) menu_settings ;;
-        3) change_subtitle ;;
-        4) run_api termux-open "https://github.com/Mindsetmot/Automated-Video-Processor" ;;
-        5) run_api termux-open "https://sakusub.floverse.my.id/" ;;
-        0) echo -e "${GREEN}Sampai jumpa!${NC}"; exit 0 ;;
-        *) echo -e " ${RED}[!] Menu tidak ada!${NC}"; sleep 1 ;;
+        2) start_watermark ;;
+        3) menu_settings ;;
+        4) run_api termux-open "https://sakutoolbox.sakuverse.my.id/" ;;
+        5) run_api termux-open "https://github.com/Mindsetmot/Automated-Video-Processor" ;;
+        0) echo -e "${GREEN}$(t "Sampai jumpa!" "Goodbye!")${NC}"; exit 0 ;;
+        *) echo -e " ${RED}[!] $(t "Menu tidak ada!" "No such menu!")${NC}"; sleep 1 ;;
     esac
 done
